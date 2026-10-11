@@ -79,24 +79,33 @@ func (d *DB) consume(ctx context.Context, workflowID, topic string) (*string, er
 
 // Recv implements turbine.SystemDatabase.
 func (d *DB) Recv(ctx context.Context, input turbine.RecvInput) (*string, error) {
-	if input.Timeout <= 0 {
-		msg, err := d.consume(ctx, input.WorkflowUUID, input.Topic)
+	return d.awaitMessage(ctx, input.WorkflowUUID, input.Topic, input.Timeout, func(ctx context.Context) (*string, error) {
+		return d.consume(ctx, input.WorkflowUUID, input.Topic)
+	})
+}
+
+// awaitMessage runs attempt until it yields a message, the timeout elapses
+// (nil, nil) or ctx ends. With timeout <= 0 it attempts once. The waiter is
+// registered before the first attempt so no wake-up is lost.
+func (d *DB) awaitMessage(ctx context.Context, workflowID, topic string, timeout time.Duration, attempt func(context.Context) (*string, error)) (*string, error) {
+	if timeout <= 0 {
+		msg, err := attempt(ctx)
 		if err != nil {
 			return nil, d.waitErr(ctx, "failed to consume notification", err)
 		}
 		return msg, nil
 	}
 
-	key := input.WorkflowUUID + "::" + input.Topic
+	key := workflowID + "::" + topic
 	ch := d.bus.wait(key) // register before the first query
 	defer func() { d.bus.remove(key, ch) }()
-	deadline := time.NewTimer(input.Timeout)
+	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
 	ticker := time.NewTicker(d.cfg.PollInterval)
 	defer ticker.Stop()
 
 	for {
-		msg, err := d.consume(ctx, input.WorkflowUUID, input.Topic)
+		msg, err := attempt(ctx)
 		if err != nil {
 			return nil, d.waitErr(ctx, "failed to consume notification", err)
 		}

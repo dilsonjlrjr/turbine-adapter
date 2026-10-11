@@ -79,6 +79,7 @@ TURBINE_SYSDB_OPTIONS='schema=turbine,max_conns=20,poll_interval=500ms' \
 
 - Qualquer número de processos pode apontar para o mesmo schema.
 - `Recv` usa `FOR UPDATE SKIP LOCKED`: cada mensagem vai a um único receptor.
+- `RecvStep` (usado por `turbine.Recv`, que agora consome `stepID`) grava a mensagem consumida (ou o timeout) em `operation_outputs` na MESMA transação que marca `consumed = TRUE`. No replay devolve o checkpoint sem aguardar nem tocar na fila. Requer o fork do Turbine na branch `feature/durable-recv`.
 - `DequeueWorkflows` com limites (worker, global, rate) toma `pg_advisory_xact_lock` por (schema, fila, partição) e faz contagem e claim na mesma transação, então os limites são exatos entre processos. Sem limites, apenas `SKIP LOCKED`.
 - Relógios: `updated_at` e a janela do rate limit usam o relógio da instância que escreve; mantenha NTP nos nós.
 
