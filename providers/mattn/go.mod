@@ -50,4 +50,4 @@ require (
 	modernc.org/sqlite v1.48.0 // indirect
 )
 
-replace github.com/YakirOren/turbine => github.com/dilsonjlrjr/turbine v0.0.0-20261007215613-0500219b4390
+replace github.com/YakirOren/turbine => github.com/dilsonjlrjr/turbine v0.0.0-20261011201121-92876b89b279

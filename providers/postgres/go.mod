@@ -4,7 +4,7 @@ go 1.26.4
 
 replace github.com/turbine-adapter/turbinedb => ../..
 
-replace github.com/YakirOren/turbine => github.com/dilsonjlrjr/turbine v0.0.0-20261007215613-0500219b4390
+replace github.com/YakirOren/turbine => github.com/dilsonjlrjr/turbine v0.0.0-20261011201121-92876b89b279
 
 require (
 	github.com/YakirOren/turbine v0.3.0
