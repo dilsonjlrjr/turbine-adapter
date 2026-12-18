@@ -44,6 +44,7 @@ O PocketBase continua exigindo dialeto SQLite; combine este módulo com `sqlite`
 | `Schema` | `turbine` | Schema onde ficam todas as tabelas; criado se não existir. Identificador simples (`[A-Za-z_][A-Za-z0-9_]*`, até 48 caracteres) |
 | `MaxConns` | padrão do pgx | Máximo de conexões do pool criado por `Open`. Uma conexão fica retida pelo `LISTEN` |
 | `PollInterval` | `1s` | Reverificação periódica de `Recv`, `GetEvent`, `AwaitWorkflowResult` e do canal de `WaitForEnqueue` |
+| `Migrations` | `apply` | `apply` cria o schema e aplica as migrações pendentes; `verify` não executa DDL e só confere a versão (ver [Migrações](#migrações)) |
 | `Logger` | `slog.Default()` | Logger opcional |
 
 `postgres.New(pool, cfg)` aceita um `*pgxpool.Pool` seu (precisa de pelo menos 2 conexões); `DSN` e `MaxConns` são ignorados.
@@ -55,7 +56,7 @@ Com `import _ "github.com/turbine-adapter/turbinedb/providers/postgres"` o pacot
 ```bash
 TURBINE_SYSDB=postgres \
 TURBINE_SYSDB_DSN='postgres://user:pass@host:5432/app?sslmode=disable' \
-TURBINE_SYSDB_OPTIONS='schema=turbine,max_conns=20,poll_interval=500ms' \
+TURBINE_SYSDB_OPTIONS='schema=turbine,max_conns=20,poll_interval=500ms,migrations=verify' \
 ./meu-servico
 ```
 
@@ -64,6 +65,7 @@ TURBINE_SYSDB_OPTIONS='schema=turbine,max_conns=20,poll_interval=500ms' \
 | `schema` | `Config.Schema` |
 | `max_conns` | `Config.MaxConns` |
 | `poll_interval` | `Config.PollInterval` (duração Go) |
+| `migrations` | `Config.Migrations` (`apply` ou `verify`) |
 
 `turbinedb.ConfigFromEnv()` abre o banco (conecta e migra) e preenche `cfg.Turbine.SystemDatabase`.
 
@@ -96,6 +98,35 @@ TURBINE_SYSDB_OPTIONS='schema=turbine,max_conns=20,poll_interval=500ms' \
 SQL versionado e embutido (`migrations/NNNN_nome.sql`, `embed`). A tabela `<schema>.schema_migrations` registra as versões aplicadas. `Open`/`New` aplicam as pendentes sob `pg_advisory_lock`, então vários processos subindo juntos são serializados. Migrações rodam com `search_path` do schema configurado; as queries em runtime usam nomes totalmente qualificados.
 
 Esquema: `workflow_status`, `operation_outputs` (FK com `ON DELETE CASCADE` para `workflow_status`), `notifications`, `workflow_events`, `workflow_events_history`, `kv`, com índices únicos (dedup parcial, `(workflow_id, function_id)`, `(workflow_id, key)`, `kv.key`) e de desempenho (fila/status, partição, executor, `created_at`, mensagens não consumidas).
+
+### Modo `verify` (schema publicado pelo DBA)
+
+Em produção o usuário da aplicação costuma ter só DML. Com `Config.Migrations = postgres.MigrationsVerify` (ou `migrations=verify`), `New`/`Open` **não executam DDL** e **não tomam advisory lock**: apenas leem `<schema>.schema_migrations` e conferem que toda migração embutida no binário está registrada.
+
+- Sem a tabela `schema_migrations`: erro que satisfaz `errors.Is(err, postgres.ErrSchemaNotMigrated)`, citando o schema e as saídas (publicar as migrações ou usar `migrations=apply`).
+- Faltando versões: `errors.Is(err, postgres.ErrSchemaOutdated)`, listando as ausentes (`schema "turbine" is missing migrations: 0002_xxx`).
+- Versões no banco desconhecidas pelo binário (binário mais antigo que o schema) não são erro; são registradas em nível Debug.
+- Sucesso: log Info com a maior versão verificada.
+
+Publicação pelo DBA: `postgres.MigrationScript(schema)` devolve o SQL que leva o schema à versão do binário (`CREATE SCHEMA`, `schema_migrations` e cada migração pendente com seu `INSERT`). Cada migração fica num bloco `DO $turbine_N$ ... $turbine_N$` protegido por "versão ainda não registrada", dentro de `BEGIN`/`COMMIT` com `SET LOCAL search_path`; rodar o script de novo é seguro. O comando equivalente:
+
+```bash
+go run ./cmd/turbine-sql -schema turbine > turbine.sql
+psql "$DSN_DO_DBA" -v ON_ERROR_STOP=1 -f turbine.sql
+```
+
+Grants necessários ao usuário da aplicação em modo `verify` (confirmados por teste com um papel sem `CREATE` no banco nem no schema, que executa `InsertStatus`, `Send` e `Recv`):
+
+```sql
+GRANT USAGE ON SCHEMA turbine TO app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA turbine TO app;  -- inclui schema_migrations
+```
+
+- `notifications.seq` é `GENERATED ALWAYS AS IDENTITY`: o `INSERT` **não** exige `USAGE` na sequência implícita (confirmado em teste); o grant em sequências é desnecessário.
+- `LISTEN`/`pg_notify` e advisory locks não exigem grant.
+- Tabelas criadas depois por uma migração nova precisam dos mesmos grants (ou `ALTER DEFAULT PRIVILEGES` do DBA).
+
+Hipótese testada: com o schema já atualizado, `apply` **falha** para um papel sem `CREATE` no banco. O `CREATE SCHEMA IF NOT EXISTS` checa a permissão antes de checar a existência e retorna `permission denied for database <db> (SQLSTATE 42501)`. Por isso, sem `CREATE` no banco, é obrigatório usar `verify`.
 
 ## Desenvolvimento local
 
