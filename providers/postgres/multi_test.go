@@ -36,6 +36,14 @@ func status(id, queue string, st turbine.StatusType) turbine.Status {
 	return turbine.Status{ID: id, Status: st, Name: "wf", ExecutorID: "x", QueueName: queue, CreatedAt: now, UpdatedAt: now}
 }
 
+// insertWorkflow creates the workflow row a Recv step row hangs off.
+func insertWorkflow(t *testing.T, db *postgres.DB, id string) {
+	t.Helper()
+	if _, err := db.InsertStatus(context.Background(), turbine.InsertStatusInput{Status: status(id, "", turbine.StatusPending)}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func within(t *testing.T, d time.Duration, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
@@ -58,6 +66,7 @@ func TestMultiInstanceNotifications(t *testing.T) {
 	})
 
 	t.Run("Send on A wakes Recv on B", func(t *testing.T) {
+		insertWorkflow(t, a, "dest")
 		type result struct {
 			msg *string
 			err error
@@ -255,6 +264,7 @@ func TestMultiInstanceRecvExactlyOnce(t *testing.T) {
 	ctx := context.Background()
 	a, b := twoInstances(t)
 	const msgs = 40
+	insertWorkflow(t, a, "d")
 	for i := range msgs {
 		m := strconv.Itoa(i)
 		if err := a.Send(ctx, turbine.SendInput{DestinationUUID: "d", Topic: "t", Message: &m}); err != nil {
@@ -304,6 +314,7 @@ func TestShutdownStopsListenerAndHonorsContexts(t *testing.T) {
 	schema := randomSchema()
 	t.Cleanup(func() { dropSchema(t, schema) })
 	db := openSchema(t, schema, nil)
+	insertWorkflow(t, db, "x")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

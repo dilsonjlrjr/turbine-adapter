@@ -75,6 +75,26 @@ func (d *DB) CheckOperationExecution(ctx context.Context, input turbine.CheckOpe
 	return res, nil
 }
 
+// RecordOperationEnd implements turbine.SystemDatabase.
+func (d *DB) RecordOperationEnd(ctx context.Context, workflowUUID string, functionID int, endedAt int64) error {
+	_, err := d.pool.Exec(ctx, d.q(`UPDATE {oo} SET ended_at_epoch_ms = GREATEST(ended_at_epoch_ms, $3)
+		WHERE workflow_id = $1 AND function_id = $2 AND ended_at_epoch_ms <> 0`), workflowUUID, functionID, endedAt)
+	if err != nil {
+		return fmt.Errorf("failed to record step end: %w", err)
+	}
+	return nil
+}
+
+// ReleaseRecoveryAttempt implements turbine.SystemDatabase.
+func (d *DB) ReleaseRecoveryAttempt(ctx context.Context, workflowUUID string) error {
+	_, err := d.pool.Exec(ctx, d.q(`UPDATE {ws} SET recovery_attempts = GREATEST(recovery_attempts - 1, 0)
+		WHERE id = $1 AND status = $2`), workflowUUID, string(turbine.StatusPending))
+	if err != nil {
+		return fmt.Errorf("failed to release recovery attempt: %w", err)
+	}
+	return nil
+}
+
 // GetWorkflowSteps implements turbine.SystemDatabase.
 func (d *DB) GetWorkflowSteps(ctx context.Context, input turbine.GetWorkflowStepsInput) ([]turbine.StepRecord, error) {
 	rows, err := d.pool.Query(ctx, d.q(`SELECT function_id, function_name, output, error, started_at_epoch_ms,

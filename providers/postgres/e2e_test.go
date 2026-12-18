@@ -47,7 +47,8 @@ func TestStandaloneEndToEnd(t *testing.T) {
 
 	childWF := func(_ turbine.Context, in string) (string, error) { return "child:" + in, nil }
 	receiverWF := func(c turbine.Context, _ string) (string, error) {
-		return turbine.Recv[string](c, "greeting", 10*time.Second)
+		msg, _, err := turbine.Recv[string](c, "greeting", 10*time.Second)
+		return msg, err
 	}
 	queuedWF := func(_ turbine.Context, n int) (int, error) { return n * 2, nil }
 	parentWF := func(c turbine.Context, in string) (string, error) {

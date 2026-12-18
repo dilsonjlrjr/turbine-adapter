@@ -2,7 +2,7 @@
 
 Adaptador de provedores de banco de dados para o [Turbine](https://github.com/YakirOren/turbine) — motor de workflows duráveis em Go construído sobre PocketBase.
 
-O Turbine grava tudo em SQLite local (`pb_data/data.db`). O `turbinedb` deixa você trocar **onde e como** esse banco é aberto — libSQL/Turso remoto, SQLite via cgo, SQLite com pragmas próprios — **sem fork** e sem alterar uma linha do Turbine. Com o fork `feature/pluggable-sysdb` do Turbine, o **estado de execução** dos workflows também pode ir para **PostgreSQL**.
+O Turbine grava tudo em SQLite local (`pb_data/data.db`). O `turbinedb` deixa você trocar **onde e como** esse banco é aberto — libSQL/Turso remoto, SQLite via cgo, SQLite com pragmas próprios — **sem fork** e sem alterar uma linha do Turbine. Com o fork `feature/base-v0.4.0` do Turbine (upstream `v0.4.0` + sysdb plugável), o **estado de execução** dos workflows também pode ir para **PostgreSQL**.
 
 ## Dois eixos de armazenamento
 
@@ -74,6 +74,32 @@ Ou em código: `turbinedb.OpenSystemDatabase(ctx, "postgres", settings)` / `post
 
 Referência completa de variáveis: [docs/configuration.md](docs/configuration.md).
 
+## Versão do Turbine
+
+O `turbinedb` usa o fork `github.com/dilsonjlrjr/turbine`, branch `feature/base-v0.4.0`: upstream `v0.4.0` mais o `SystemDatabase` plugável. Todos os `go.mod` trazem o `replace` para a pseudo-versão dessa branch. O que muda para quem usa:
+
+- **`Sleep`, `SleepUntil` e `Recv` duráveis**, também no PostgreSQL: a espera é um step com checkpoint. Depois de um restart, o workflow espera só o tempo que falta, a mensagem já recebida é reproduzida, e uma mensagem enviada durante a queda é entregue uma vez só.
+- **`Recv` mudou de assinatura**: `msg, ok, err := turbine.Recv[T](ctx, topic, timeout)`. `ok == false` com `err == nil` é timeout; uma mensagem enviada como `nil` chega com `ok == true`.
+- Restarts não contam como tentativa de recuperação para um workflow que estava esperando, então ele não vai para a DLQ.
+
+Notas de atualização e detalhes do contrato no [CHANGELOG do fork](https://github.com/dilsonjlrjr/turbine/blob/feature/base-v0.4.0/CHANGELOG.md).
+
+## PostgreSQL com schema publicado pelo DBA
+
+Por padrão o provider `postgres` aplica as migrações do schema ao subir (`migrations=apply`), o que exige privilégio de DDL. Em bancos onde o usuário da aplicação só tem DML, use `migrations=verify`: o adaptador não executa DDL nenhum, só confere se o schema está na versão que o binário espera e falha com erro claro (`ErrSchemaNotMigrated`, `ErrSchemaOutdated`) se não estiver.
+
+```bash
+TURBINE_SYSDB_OPTIONS='schema=turbine,migrations=verify'
+```
+
+O DBA publica o schema com o script gerado pelo próprio adaptador, idempotente:
+
+```bash
+cd providers/postgres && go run ./cmd/turbine-sql -schema turbine > turbine.sql
+```
+
+Grants do usuário da aplicação: `USAGE` no schema e `SELECT, INSERT, UPDATE, DELETE` nas tabelas. Detalhes em [providers/postgres/README.md](providers/postgres/README.md).
+
 ## Modos de execução
 
 | Turbine original | turbinedb | Quando usar |
@@ -82,6 +108,8 @@ Referência completa de variáveis: [docs/configuration.md](docs/configuration.m
 | `turbine.NewApp(cfg)` | `turbinedb.NewApp(cfg)` | Servidor PocketBase + dashboard |
 
 `Config.Turbine` repassa `turbine.Config` sem alteração.
+
+O dashboard (`dashboard.Mount`) do fork aceita opções: `dashboard.WithOIDC` (login pelo RH-SSO/Keycloak com papéis de leitura e de operação, no lugar do superuser do PocketBase) e `dashboard.WithBasePath` (painel inteiro sob um prefixo, ex.: `/turbine`, para dividir o host com outra aplicação). Configuração do client e dos papéis no [README do fork](https://github.com/dilsonjlrjr/turbine/blob/feature/base-v0.4.0/README.md#dashboard-oidc-login-and-base-path).
 
 ## Mapa da documentação
 
