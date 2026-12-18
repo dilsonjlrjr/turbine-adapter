@@ -46,6 +46,19 @@ const (
 // ErrInvalidConfig wraps every configuration validation error.
 var ErrInvalidConfig = errors.New("postgres: invalid config")
 
+// MigrationMode decides what New and Open do with the embedded migrations.
+type MigrationMode string
+
+const (
+	// MigrationsApply creates the schema and applies pending migrations
+	// (the default).
+	MigrationsApply MigrationMode = "apply"
+	// MigrationsVerify runs no DDL: it checks that every embedded migration is
+	// recorded in <schema>.schema_migrations and fails otherwise. For
+	// databases whose schema is published by a DBA (see MigrationScript).
+	MigrationsVerify MigrationMode = "verify"
+)
+
 var schemaPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,47}$`)
 
 // Config configures the PostgreSQL system database.
@@ -66,6 +79,8 @@ type Config struct {
 	// missed notification or an expired rate limit never stalls work.
 	// Default 1s.
 	PollInterval time.Duration
+	// Migrations is MigrationsApply (default) or MigrationsVerify.
+	Migrations MigrationMode
 	// Logger is optional; the default is slog.Default().
 	Logger *slog.Logger
 }
@@ -73,6 +88,9 @@ type Config struct {
 func (c Config) withDefaults() Config {
 	if c.Schema == "" {
 		c.Schema = DefaultSchema
+	}
+	if c.Migrations == "" {
+		c.Migrations = MigrationsApply
 	}
 	if c.PollInterval <= 0 {
 		c.PollInterval = DefaultPollInterval
@@ -90,6 +108,9 @@ func (c Config) validate() error {
 	}
 	if c.MaxConns < 0 {
 		errs = append(errs, errors.New("MaxConns must not be negative"))
+	}
+	if c.Migrations != MigrationsApply && c.Migrations != MigrationsVerify {
+		errs = append(errs, fmt.Errorf("Migrations %q is not %q or %q", c.Migrations, MigrationsApply, MigrationsVerify))
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("%w: %w", ErrInvalidConfig, errors.Join(errs...))
@@ -182,7 +203,14 @@ func newDB(ctx context.Context, pool *pgxpool.Pool, cfg Config, own bool) (*DB, 
 			"{kv}", q+"kv",
 		),
 	}
-	if err := db.migrate(ctx); err != nil {
+	var err error
+	switch cfg.Migrations {
+	case MigrationsVerify:
+		err = db.verifyMigrations(ctx)
+	default:
+		err = db.migrate(ctx)
+	}
+	if err != nil {
 		return nil, err
 	}
 	db.start()
@@ -240,10 +268,10 @@ func quoteIdent(s string) string { return pgx.Identifier{s}.Sanitize() }
 // registry factory ------------------------------------------------------------
 
 // FromSettings builds a DB from registry settings. DSN is the connection
-// string; the options understood are "schema", "max_conns" and
-// "poll_interval" (a Go duration).
+// string; the options understood are "schema", "max_conns",
+// "poll_interval" (a Go duration) and "migrations" ("apply" or "verify").
 func FromSettings(ctx context.Context, s turbinedb.Settings) (turbine.SystemDatabase, error) {
-	cfg := Config{DSN: s.DSN, Schema: s.Option("schema", "")}
+	cfg := Config{DSN: s.DSN, Schema: s.Option("schema", ""), Migrations: MigrationMode(s.Option("migrations", ""))}
 	if v := s.Option("max_conns", ""); v != "" {
 		n, err := strconv.ParseInt(v, 10, 32)
 		if err != nil {
