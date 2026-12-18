@@ -17,7 +17,7 @@ Baseada no Turbine `v0.3.0` (commit `ba535c5`) e PocketBase `v0.36.8`.
 | Implementar `systemDatabase` para outro banco | **Não** | Interface privada, construção fixa em `NewRuntime` |
 | Trocar o banco do PocketBase por Postgres/MySQL | **Não** | PocketBase só suporta dialeto SQLite (migrações, filtros, schema) |
 | Hook `DBConnect` do PocketBase com driver compatível com SQLite | **Sim** | API pública, e `turbine.Setup`/`SetupStandalone` aceitam app externo |
-| Injetar `SystemDatabase` (Postgres) para o estado de execução | **Só com o fork** | `feature/pluggable-sysdb`; ver seção abaixo |
+| Injetar `SystemDatabase` (Postgres) para o estado de execução | **Só com o fork** | `feature/base-v0.4.0`; ver seção abaixo |
 
 ## Decisão
 
@@ -36,7 +36,7 @@ O adaptador usa o hook `DBConnect`. Isso cobre qualquer backend que fale dialeto
 
 ## Postgres para o estado de execução (viável com o fork)
 
-O que antes era "fora de escopo" passou a ser viável com o fork `feature/pluggable-sysdb` de `github.com/dilsonjlrjr/turbine` (a partir do upstream `github.com/YakirOren/turbine`). Mudanças do fork:
+O que antes era "fora de escopo" passou a ser viável com o fork `feature/base-v0.4.0` (antes `feature/pluggable-sysdb`) de `github.com/dilsonjlrjr/turbine` (a partir do upstream `github.com/YakirOren/turbine`). Mudanças do fork:
 
 - **`SystemDatabase` exportada** (`sysdb.go`), com o contrato documentado no godoc, e injeção por `Config.SystemDatabase`; a implementação SQLite embutida continua o padrão (`NewSQLiteSystemDatabase`).
 - **Suíte de conformidade exportada** (`sysdbtest.RunSuite`) e construtores de erro exportados (`NewErrWorkflowNotFound`, `NewErrDeduplicated`, ...).

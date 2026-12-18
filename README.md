@@ -2,7 +2,7 @@
 
 Adaptador de provedores de banco de dados para o [Turbine](https://github.com/YakirOren/turbine) — motor de workflows duráveis em Go construído sobre PocketBase.
 
-O Turbine grava tudo em SQLite local (`pb_data/data.db`). O `turbinedb` deixa você trocar **onde e como** esse banco é aberto — libSQL/Turso remoto, SQLite via cgo, SQLite com pragmas próprios — **sem fork** e sem alterar uma linha do Turbine. Com o fork `feature/pluggable-sysdb` do Turbine, o **estado de execução** dos workflows também pode ir para **PostgreSQL**.
+O Turbine grava tudo em SQLite local (`pb_data/data.db`). O `turbinedb` deixa você trocar **onde e como** esse banco é aberto — libSQL/Turso remoto, SQLite via cgo, SQLite com pragmas próprios — **sem fork** e sem alterar uma linha do Turbine. Com o fork `feature/base-v0.4.0` do Turbine (upstream `v0.4.0` + sysdb plugável), o **estado de execução** dos workflows também pode ir para **PostgreSQL**.
 
 ## Dois eixos de armazenamento
 

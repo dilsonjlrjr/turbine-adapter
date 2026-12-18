@@ -16,7 +16,7 @@ Os submódulos têm `replace github.com/turbine-adapter/turbinedb => ../..` para
 
 Tags de release seguem o caminho do módulo: `v0.1.0`, `providers/libsql/v0.1.0`, `providers/mattn/v0.1.0`, `providers/postgres/v0.1.0`.
 
-Todos os `go.mod` têm `replace github.com/YakirOren/turbine => github.com/dilsonjlrjr/turbine <pseudo-versão>` (fork `feature/pluggable-sysdb`). Ao resolver módulos use `GONOSUMDB=github.com/dilsonjlrjr GOPROXY=direct,https://proxy.golang.org`.
+Todos os `go.mod` têm `replace github.com/YakirOren/turbine => github.com/dilsonjlrjr/turbine <pseudo-versão>` (fork `feature/base-v0.4.0`, sobre o upstream `v0.4.0`). Ao resolver módulos use `GONOSUMDB=github.com/dilsonjlrjr GOPROXY=direct,https://proxy.golang.org`.
 
 ## Comandos
 

@@ -47,7 +47,7 @@ Provedores diferentes de `sqlite` precisam estar linkados no binário:
 import _ "github.com/turbine-adapter/turbinedb/providers/libsql"
 ```
 
-`TURBINE_SYSDB` exige o fork do Turbine (`feature/pluggable-sysdb`) e o import em branco da implementação:
+`TURBINE_SYSDB` exige o fork do Turbine (`feature/base-v0.4.0`) e o import em branco da implementação:
 
 ```go
 import _ "github.com/turbine-adapter/turbinedb/providers/postgres"

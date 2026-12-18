@@ -14,7 +14,7 @@ seu código ─► turbinedb ─┤  DBConnect ► provider.Provider ► *dbx.DB
                          └──────────────────────────────────────────────────────────────┘
 ```
 
-- O eixo 1 funciona com o Turbine original. O eixo 2 exige o fork `feature/pluggable-sysdb` (interface `SystemDatabase` exportada e injetável).
+- O eixo 1 funciona com o Turbine original. O eixo 2 exige o fork `feature/base-v0.4.0` (interface `SystemDatabase` exportada e injetável).
 - Com `SystemDatabase` definido, as coleções `pt_*` de execução continuam criadas no PocketBase (migrações, dashboard), mas ficam **vazias**: o estado vive no banco injetado. O dashboard lê pela mesma interface.
 - Registro por nome nos dois eixos: `provider.Register` (eixo 1) e `turbinedb.RegisterSystemDatabase` (eixo 2), ambos no `init` do pacote de implementação. `ConfigFromEnv` resolve `TURBINE_DB_PROVIDER` e `TURBINE_SYSDB`.
 - O runtime do Turbine chama `Launch`/`Shutdown` do `SystemDatabase`; o adaptador não os chama.

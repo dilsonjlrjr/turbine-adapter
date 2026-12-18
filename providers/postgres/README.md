@@ -2,7 +2,7 @@
 
 Estado de execução do Turbine em **PostgreSQL**, implementando `turbine.SystemDatabase` sobre `github.com/jackc/pgx/v5` (`pgxpool`).
 
-Diferente dos demais provedores (`sqlite`, `mattn`, `libsql`), este **não** é um `provider.Provider` do PocketBase: ele é plugado em `turbine.Config.SystemDatabase` e exige o fork `feature/pluggable-sysdb` do Turbine (ver [docs/viability.md](../../docs/viability.md)).
+Diferente dos demais provedores (`sqlite`, `mattn`, `libsql`), este **não** é um `provider.Provider` do PocketBase: ele é plugado em `turbine.Config.SystemDatabase` e exige o fork `feature/base-v0.4.0` do Turbine (upstream `v0.4.0` + sysdb plugável) (ver [docs/viability.md](../../docs/viability.md)).
 
 ```go
 import (
