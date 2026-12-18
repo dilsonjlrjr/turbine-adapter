@@ -75,6 +75,15 @@ TURBINE_SYSDB_OPTIONS='schema=turbine,max_conns=20,poll_interval=500ms' \
 - Fallback: `Recv`, `GetEvent` e `AwaitWorkflowResult` revalidam a cada `PollInterval`; o canal de `WaitForEnqueue` também dispara após `PollInterval` (cobre expiração de rate limit e notificação perdida). Consequência: cada fila consulta o banco ao menos uma vez por `PollInterval`.
 - Payload do `NOTIFY` limitado a ~8 KB: chaves maiores não são enviadas e dependem do polling.
 
+## Sleep e Recv duráveis (Turbine v0.4.0)
+
+- `Recv` é um passo durável (`function_name` `pt.recv`, gravado em `operation_outputs` sob `(workflow_id, FunctionID)`). O início do passo é preservado entre recuperações e o prazo é `started_at + Timeout`; depois de uma queda a espera só dura o tempo restante.
+- Consumir a mensagem (`notifications.consumed = TRUE`) e completar o passo (`output`, `ended_at_epoch_ms`) acontecem na **mesma transação**: uma queda não perde nem entrega a mensagem duas vezes. Timeout é gravado como `output` vazio e `Recv` devolve `(nil, nil)`.
+- `Send` com mensagem nula grava o literal JSON `null` (saída vazia significa timeout, então uma mensagem nunca é gravada vazia).
+- `RecordOperationEnd` estende o fim de um passo já concluído (`GREATEST(ended_at, $3)`, só quando `ended_at <> 0`); é o que faz `Sleep` cobrir até o despertar.
+- `ReleaseRecoveryAttempt` devolve a tentativa de recuperação contada para uma execução interrompida pelo shutdown (`GREATEST(recovery_attempts - 1, 0)`, só em `PENDING`), então reinícios não empurram um workflow em espera para a DLQ.
+- Nenhuma migração nova: as colunas e o índice único `(workflow_id, function_id)` do `0001_init.sql` bastam.
+
 ## Várias instâncias
 
 - Qualquer número de processos pode apontar para o mesmo schema.
