@@ -141,11 +141,11 @@ func settleWithGateway(ctx turbine.Context, orderWF string, in OrderInput, charg
 	if err := turbine.Send(ctx, gwID, req, topicPaymentRequest); err != nil {
 		return "", err
 	}
-	res, err := turbine.Recv[*PaymentResult](ctx, topicPaymentResult, time.Minute)
+	res, ok, err := turbine.Recv[*PaymentResult](ctx, topicPaymentResult, time.Minute)
 	if err != nil {
 		return "", err
 	}
-	if res == nil || !res.Settled {
+	if !ok || res == nil || !res.Settled {
 		return "", errors.New("payment gateway did not settle the order")
 	}
 	return res.Receipt, nil

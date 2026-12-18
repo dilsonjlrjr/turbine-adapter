@@ -15,11 +15,11 @@ import (
 // PaymentGateway simulates an external payment provider as a workflow. It
 // waits for a request from the order, then replies with Send.
 func PaymentGateway(ctx turbine.Context, orderID string) (string, error) {
-	req, err := turbine.Recv[*PaymentRequest](ctx, topicPaymentRequest, time.Minute)
+	req, ok, err := turbine.Recv[*PaymentRequest](ctx, topicPaymentRequest, time.Minute)
 	if err != nil {
 		return "", err
 	}
-	if req == nil {
+	if !ok || req == nil {
 		return "", fmt.Errorf("no payment request received for %s", orderID)
 	}
 
