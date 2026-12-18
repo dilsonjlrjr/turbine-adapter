@@ -110,7 +110,7 @@ func (c Config) validate() error {
 		errs = append(errs, errors.New("MaxConns must not be negative"))
 	}
 	if c.Migrations != MigrationsApply && c.Migrations != MigrationsVerify {
-		errs = append(errs, fmt.Errorf("Migrations %q is not %q or %q", c.Migrations, MigrationsApply, MigrationsVerify))
+		errs = append(errs, fmt.Errorf("migrations mode %q is not %q or %q", c.Migrations, MigrationsApply, MigrationsVerify))
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("%w: %w", ErrInvalidConfig, errors.Join(errs...))

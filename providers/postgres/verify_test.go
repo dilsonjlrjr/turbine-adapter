@@ -220,8 +220,6 @@ func TestMigrationsConfig(t *testing.T) {
 	}
 }
 
-type indexRow struct{ table, name, def string }
-
 func schemaShape(t *testing.T, schema string) (cols []string, idx []string) {
 	t.Helper()
 	conn := adminConn(t)
