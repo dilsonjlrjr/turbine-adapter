@@ -46,4 +46,4 @@ require (
 	modernc.org/memory v1.11.0 // indirect
 )
 
-replace github.com/YakirOren/turbine => github.com/dilsonjlrjr/turbine v0.0.0-20261218150221-b960d171fc9d
+replace github.com/YakirOren/turbine => github.com/dilsonjlrjr/turbine v0.0.0-20261218192211-68479975a4bd
