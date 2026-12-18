@@ -117,22 +117,31 @@ func ratePeriod(input turbine.DequeueWorkflowsInput) time.Duration {
 }
 
 // ClearQueueAssignment implements turbine.SystemDatabase.
-func (d *DB) ClearQueueAssignment(ctx context.Context, workflowID string) (bool, error) {
+//
+// The clear only happens when the row is PENDING and still owned by
+// executorID (checked under the row lock). The original queue_name is kept so
+// only runtimes serving that queue can claim the workflow again; the internal
+// queue is used only when queue_name is empty.
+func (d *DB) ClearQueueAssignment(ctx context.Context, workflowID, executorID string) (bool, error) {
 	var changed bool
 	err := d.inTx(ctx, func(t *txn) error {
-		var status string
-		if err := t.QueryRow(ctx, d.q(`SELECT status FROM {ws} WHERE id = $1 FOR UPDATE`), workflowID).Scan(&status); err != nil {
+		var status, owner, queueName string
+		if err := t.QueryRow(ctx, d.q(`SELECT status, COALESCE(executor_id, ''), COALESCE(queue_name, '') FROM {ws} WHERE id = $1 FOR UPDATE`), workflowID).
+			Scan(&status, &owner, &queueName); err != nil {
 			return err
 		}
-		if turbine.StatusType(status) != turbine.StatusPending {
+		if turbine.StatusType(status) != turbine.StatusPending || owner != executorID {
 			return nil
 		}
+		if queueName == "" {
+			queueName = turbine.InternalQueueName
+		}
 		if _, err := t.Exec(ctx, d.q(`UPDATE {ws} SET status = $2, queue_name = $3, updated_at_epoch_ms = $4 WHERE id = $1`),
-			workflowID, string(turbine.StatusEnqueued), turbine.InternalQueueName, time.Now().UnixMilli()); err != nil {
+			workflowID, string(turbine.StatusEnqueued), queueName, time.Now().UnixMilli()); err != nil {
 			return err
 		}
 		changed = true
-		return t.notify(ctx, queuePrefix+turbine.InternalQueueName)
+		return t.notify(ctx, queuePrefix+queueName)
 	})
 	if err != nil {
 		return false, fmt.Errorf("failed to clear queue assignment: %w", err)
